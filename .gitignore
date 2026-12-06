@@ -1,0 +1,21 @@
+﻿__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+venv/
+.idea/
+
+# Input e risultati con dati di misurazione
+/dati/csv/*
+!/dati/csv/.gitkeep
+/dati/gpx/*
+!/dati/gpx/.gitkeep
+/dati/corretti/*
+!/dati/corretti/.gitkeep
+/dati/json/*
+!/dati/json/.gitkeep
+/dati/merged/*
+!/dati/merged/.gitkeep
+/dati/_processati.json
+/dati/_correzione_in_corso/
+/email_scaricate/
