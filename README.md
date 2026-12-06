@@ -1,85 +1,112 @@
-﻿# Gestione dati ambientali da Outlook
+# Gestione dati ambientali da Outlook
 
-Script Windows per leggere da Outlook classico gli allegati CSV e GPX ricevuti via email, abbinarli per dispositivo e orario e generare i file JSON aggregati.
+Il progetto legge gli allegati CSV e GPX dalla Posta in arrivo di `fashionuish-data@outlook.it`, li organizza per dispositivo e genera JSON aggregati. Si collega direttamente a Microsoft Graph e non richiede Outlook classico.
 
 ## Requisiti
 
-- Windows e Outlook classico con il profilo dell'account già configurato.
-- Python 3.10 o successivo.
-- Git (facoltativo, per versionamento e pubblicazione su GitHub).
+- Windows 10 o successivo e Python 3.10 o successivo.
+- Per scegliere `--email si`: un'app Microsoft Entra registrata per account personali, con permessi delegati Microsoft Graph `User.Read` e `Mail.ReadWrite`.
+- Per scegliere `--email no`: nessuna registrazione Microsoft o autenticazione email è necessaria.
 
-Installa la dipendenza Python nella stessa installazione usata per l'avvio:
+## Configurazione iniziale: passaggi richiesti all'utente
 
-```powershell
-python -m pip install -r requirements.txt
-```
+Completa i passaggi relativi a Microsoft solo se userai `--email si`. Con `--email no` puoi saltare la registrazione e l'autorizzazione della casella. L'accesso alla casella deve essere approvato dall'utente nel browser; non condividere password o codici di verifica.
 
-L'accesso alle email usa Outlook classico tramite `pywin32`; lo script non contiene password o token.
+### 1. Registrare l'app Microsoft (una volta per il progetto)
 
-## Avvio
+1. Apri il [portale Microsoft Entra](https://entra.microsoft.com/) e accedi con l'account fashionuish-data@outlook.it, inoltre assicurati che l'account possa registrare applicazioni.
+2. Vai in **Identità > Applicazioni > Registrazioni app** e seleziona **Nuova registrazione**.
+3. Nome: `iia_data_handling_outlook`. Tipo di account: **Account Microsoft personali** (oppure account organizzativi e personali, se necessario).
+4. Seleziona **Registra** e copia l'**ID applicazione (client)** dalla pagina Panoramica.
+5. In **Autenticazione**, aggiungi la piattaforma **Applicazioni mobili e desktop** e l'URI di reindirizzamento `http://localhost`.
+6. In **Autenticazione > Impostazioni avanzate**, abilita **Consenti flussi client pubblici**.
+7. In **Autorizzazioni API**, aggiungi Microsoft Graph con permessi delegati `User.Read` e `Mail.ReadWrite`. Non creare un segreto client. Approva eventuali richieste solo dopo aver verificato i permessi mostrati.
 
-Apri Outlook classico, accedi all'account corretto e attendi la sincronizzazione della Posta in arrivo. Poi da PowerShell:
+Riferimenti Microsoft: [tipi di account](https://learn.microsoft.com/en-us/entra/identity-platform/v2-supported-account-types), [registrazione app Graph](https://learn.microsoft.com/en-us/graph/auth-register-app-v2), [autenticazione MSAL interattiva](https://learn.microsoft.com/en-us/entra/msal/python/getting-started/acquiring-tokens). `Mail.ReadWrite` delegato è disponibile anche per account Microsoft personali.
+
+> L'app OAuth consente di leggere le email e modificare oggetto e stato letto nella casella autorizzata. Non usa la password Microsoft e non richiede un segreto client.
+
+### 2. Installare il progetto e configurare l'ID applicazione
+
+Apri PowerShell e installa le dipendenze:
 
 ```powershell
 Set-Location "C:\Users\Acer\Documents\Projects\iia_data_handling_outlook"
-python .\aggiorna_dati_outlook.py
+python -m pip install -r requirements.txt
 ```
 
-Per chiedere a Outlook di mostrare la selezione del profilo MAPI:
+Crea la configurazione locale, ignorata da Git:
 
 ```powershell
-python .\aggiorna_dati_outlook.py --richiedi-accesso
+Copy-Item .\config.example.json .\config.json
+notepad .\config.json
 ```
 
-Per mostrare la finestra del profilo occorre chiudere prima Outlook classico. L'opzione non forza una nuova richiesta di password Microsoft; eventuali richieste di accesso o verifica vengono gestite da Outlook.
+Sostituisci `INSERISCI_CLIENT_ID_MICROSOFT` con l'ID applicazione copiato al passaggio 1 e salva. Non inserire password, segreti client o token. Se il portale non consente di registrare app, chi gestisce il tenant Microsoft dovrà registrarla e fornirti l'ID.
+
+### 3. Accedere e autorizzare la casella al primo avvio
+
+Esegui:
+
+```powershell
+python .\aggiorna_dati.py --email si
+```
+
+Nel browser, accedi a Microsoft con **fashionuish-data@outlook.it**, completa eventuali verifiche in due passaggi e approva i permessi richiesti. Il programma controlla l'indirizzo e interrompe la lettura se hai scelto una casella diversa. La sessione viene salvata nella cache utente Windows protetta da DPAPI. Nei normali avvii successivi non serve ripetere l'accesso, salvo che Microsoft lo richieda.
+
+## Avvii
+
+Il parametro `--email` è obbligatorio e accetta `si` oppure `no`.
+
+- Usa la casella email e poi elabora i dati:
+
+  ```powershell
+  python .\aggiorna_dati.py --email si
+  ```
+
+- Salta l'accesso email e usa i CSV/GPX già presenti in `dati/`:
+
+  ```powershell
+  python .\aggiorna_dati.py --email no
+  ```
+
+Per scegliere nuovamente la casella o rinnovare il consenso, aggiungi `--richiedi-accesso` a `--email si`:
+
+```powershell
+python .\aggiorna_dati.py --email si --richiedi-accesso
+```
+
+La cache protetta è in `%LOCALAPPDATA%\iia_data_handling_outlook\token_cache.bin`. Puoi eliminarla per richiedere un nuovo accesso.
 
 ## Email e allegati
 
-Il lettore esamina le email non lette nella Posta in arrivo del profilo predefinito. L'oggetto deve essere il codice dispositivo, per esempio `E1` o `E3`; vengono considerate fino a 50 email per esecuzione. Riconosce il formato dall'estensione del nome allegato (anche maiuscola):
+Vengono esaminati solo i messaggi non letti della Posta in arrivo della casella autorizzata, fino a 50 per esecuzione. L'oggetto deve essere il codice dispositivo, per esempio `E1` o `E3`.
 
 - `.csv` → `dati/csv/<dispositivo>/`
 - `.gpx` → `dati/gpx/`
-- altre estensioni → ignorate e segnalate nel terminale
+- altre estensioni → ignorate e segnalate
 
-Dopo il salvataggio degli allegati supportati, l'email viene marcata come letta e il suffisso `Processed` viene aggiunto all'oggetto. Gli allegati con nomi già presenti e contenuto identico non vengono duplicati; un conflitto di contenuto viene segnalato e lascia l'email non letta.
+Dopo aver salvato gli allegati supportati, il programma aggiunge `Processed` all'oggetto e marca il messaggio come letto. Se il salvataggio fallisce, il messaggio resta non letto. Allegati omonimi identici non vengono duplicati; contenuti diversi generano un conflitto.
 
 ## Elaborazione e risultati
 
-Il comando principale avvia in sequenza il lettore Outlook, `dati/correggi_csv_gpx.py` e, se ci sono JSON di sessione, `dati/merge_json.py`. Le coppie CSV-GPX devono appartenere allo stesso dispositivo e avere timestamp entro 30 minuti. Il registro delle coppie elaborate viene creato al primo uso in `dati/_processati.json`.
-
-Gli output sono salvati in `dati/corretti/`, `dati/json/` e `dati/merged/`. I due merge principali sono `measurements_merged_1sec.json` e `measurements_merged.json`.
+Il comando principale avvia il lettore email, `dati/correggi_csv_gpx.py` e, se necessario, `dati/merge_json.py`. Le coppie CSV-GPX devono essere dello stesso dispositivo e avere timestamp entro 30 minuti. Il registro è `dati/_processati.json`; gli output sono in `dati/corretti/`, `dati/json/` e `dati/merged/`.
 
 ## Struttura
 
 ```text
-aggiorna_dati_outlook.py       avvia la procedura completa
-leggi_email_outlook_desktop.py legge e classifica gli allegati Outlook
-requirements.txt              dipendenze Python
+aggiorna_dati.py                avvia la procedura email o solo locale
+leggi_email_outlook_desktop.py  legge la Posta in arrivo via Graph
+config.example.json             modello della configurazione locale
+requirements.txt                dipendenze Python
 dati/
-  correggi_csv_gpx.py          abbina e trasforma le coppie
-  merge_json.py                aggiorna i JSON aggregati
-  src/                         moduli di supporto necessari
-  csv/                          CSV per dispositivo (input)
-  gpx/                          tracce GPX (input)
+  correggi_csv_gpx.py           abbina e trasforma le coppie
+  merge_json.py                 aggiorna i JSON aggregati
+  src/                          moduli di supporto
+  csv/ gpx/                     allegati in ingresso
   corretti/ json/ merged/       output generati
 ```
 
-I file reali in `dati/csv`, `dati/gpx` e gli output generati sono esclusi da Git per evitare di pubblicare dati di misurazione. La configurazione dei metadati in `dati/src/metadati_utils.py` include coordinate geografiche del progetto: verifica che siano adatte alla condivisione prima di pubblicare il repository.
+`config.json`, gli allegati e i risultati reali sono esclusi da Git. `dati/src/metadati_utils.py` include coordinate geografiche del progetto: verifica che siano adatte alla condivisione prima di pubblicare il repository.
 
-## Uso diretto
-
-Per scaricare gli allegati senza avviare l'elaborazione dei dati:
-
-```powershell
-python .\leggi_email_outlook_desktop.py
-```
-
-Per visualizzare le opzioni disponibili:
-
-```powershell
-python .\aggiorna_dati_outlook.py --help
-```
-
-## Crediti
-
-Questo progetto è stato creato in collaborazione con l'[Istituto di Tecnologie e Intelligenza Ambientale (ITIAm)](https://www.cnr.it/it/istituto/046/istituto-di-tecnologie-e-intelligenza-ambientale-itiam)
+Per il solo scaricamento degli allegati: `python .\leggi_email_outlook_desktop.py`. Per le opzioni: `python .\aggiorna_dati.py --help`.
