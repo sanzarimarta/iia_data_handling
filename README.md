@@ -79,3 +79,7 @@ Per visualizzare le opzioni disponibili:
 ```powershell
 python .\aggiorna_dati_outlook.py --help
 ```
+
+## Crediti
+
+Questo progetto è stato creato in collaborazione con l'Istituto di Tecnologie e Intelligenza Ambientale (ITIAm) [https://www.cnr.it/it/istituto/046/istituto-di-tecnologie-e-intelligenza-ambientale-itiam](https://www.cnr.it/it/istituto/046/istituto-di-tecnologie-e-intelligenza-ambientale-itiam)
