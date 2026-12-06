@@ -107,6 +107,10 @@ dati/
   corretti/ json/ merged/       output generati
 ```
 
+## Crediti
+
+Progetto realizzato in collaborazione con l'[Istituto di Tecnologie e Intelligenza Ambientale (ITIAm)](https://www.cnr.it/it/istituto/046/istituto-di-tecnologie-e-intelligenza-ambientale-itiam).
+
 `config.json`, gli allegati e i risultati reali sono esclusi da Git. `dati/src/metadati_utils.py` include coordinate geografiche del progetto: verifica che siano adatte alla condivisione prima di pubblicare il repository.
 
 Per il solo scaricamento degli allegati: `python .\leggi_email_outlook_desktop.py`. Per le opzioni: `python .\aggiorna_dati.py --help`.
