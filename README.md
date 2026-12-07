@@ -88,6 +88,8 @@ Vengono esaminati solo i messaggi non letti della Posta in arrivo della casella 
 
 Dopo aver salvato gli allegati supportati, il programma aggiunge `Processed` all'oggetto e marca il messaggio come letto. Se il salvataggio fallisce, il messaggio resta non letto. Allegati omonimi identici non vengono duplicati; contenuti diversi generano un conflitto.
 
+Le cartelle `dati/csv/` e `dati/gpx/` vengono create automaticamente all'avvio dell'elaborazione se non esistono, quindi non è necessario mantenerle nella repository con file `.gitkeep`. Con `--email no`, dopo averle create inserisci i CSV in `dati/csv/<dispositivo>/` e i GPX direttamente in `dati/gpx/`.
+
 ## Elaborazione e output generati
 
 Il comando principale avvia `dati/correggi_csv_gpx.py` dopo la lettura delle email (se `--email si`) oppure direttamente sui file presenti nelle cartelle locali (se `--email no`). Abbina CSV e GPX dello stesso dispositivo con orari distanti al massimo 30 minuti. Le coppie già elaborate vengono registrate in `dati/_processati.json` e non vengono elaborate di nuovo.
